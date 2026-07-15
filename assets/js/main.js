@@ -34,6 +34,8 @@ const els = {
   fbStrengths: document.getElementById("fbStrengths"),
   fbWeaknesses: document.getElementById("fbWeaknesses"),
   fbRecs: document.getElementById("fbRecs"),
+  referenceList: document.getElementById("referenceList"),
+  refIntro: document.getElementById("refIntro"),
   analysisTime: document.getElementById("analysisTime"),
 };
 
@@ -271,6 +273,9 @@ function renderResult(r) {
   fillList(els.fbWeaknesses, r.feedback.weaknesses, "Nothing major flagged.");
   fillList(els.fbRecs, r.feedback.recommendations);
 
+  // Reference tracks
+  renderReferences(r);
+
   els.analysisTime.textContent = `analyzed in ${(r.meta.analysisMs / 1000).toFixed(1)}s`;
 
   els.results.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -319,6 +324,17 @@ function renderSections(r) {
       : `<span class="sec-score">${s.score.toFixed(1)}<span class="sc-max">/10</span></span>`;
     const width = excluded ? 0 : (s.score / 10) * 100;
     const metrics = (detail[s.label] ? detail[s.label]() : []).map((m) => `<span class="metric">${m}</span>`).join("");
+    const guide = r.guidance && r.guidance[s.label];
+    const actionsHtml = guide
+      ? `<details class="sec-details">
+           <summary>What this measures &amp; how to improve</summary>
+           <div class="sec-body">
+             <p class="sec-blurb">${escapeHtml(guide.blurb)}</p>
+             <p class="sec-actions-h">Recommended actions</p>
+             <ul class="sec-actions">${guide.actions.map((a) => `<li>${escapeHtml(a)}</li>`).join("")}</ul>
+           </div>
+         </details>`
+      : "";
     const row = document.createElement("div");
     row.className = "section-row";
     row.innerHTML = `
@@ -326,9 +342,41 @@ function renderSections(r) {
         <div class="sec-head"><span class="sec-name">${s.label}</span> ${scoreHtml}</div>
         <div class="sec-bar"><div class="sec-fill" style="width:${width}%;background:${color};box-shadow:0 0 14px ${color}88"></div></div>
       </div>
-      <div class="sec-metrics">${metrics}</div>`;
+      <div class="sec-metrics">${metrics}</div>
+      ${actionsHtml}`;
     els.sections.appendChild(row);
   });
+}
+
+function renderReferences(r) {
+  const refs = r.references || [];
+  els.refIntro.textContent = `Because this reads as ${r.genre.primary.name} at ~${Math.round(r.tempo.bpm)} BPM in ${r.sections.harmony.key}, here are three well-known tracks in that space:`;
+  els.referenceList.innerHTML = "";
+  refs.forEach((ref, i) => {
+    const card = document.createElement("a");
+    card.className = "ref-card";
+    card.href = ref.search;
+    card.target = "_blank";
+    card.rel = "noopener";
+    card.innerHTML = `
+      <span class="ref-rank">#${i + 1}${ref.year ? " · " + ref.year : ""}</span>
+      <span class="ref-title">${escapeHtml(ref.title)}</span>
+      <span class="ref-artist">${escapeHtml(ref.artist)}</span>
+      <span class="ref-meta">
+        <span class="ref-tag ${ref.sameGenre ? "hit" : ""}">${escapeHtml(ref.genre)}</span>
+        <span class="ref-tag ${ref.tempoMatch ? "hit" : ""}">${ref.bpm} BPM</span>
+        <span class="ref-tag ${ref.keyMatch ? "hit" : ""}">${escapeHtml(ref.key)}</span>
+      </span>
+      <span class="ref-foot">
+        <span class="ref-match">${ref.match}% match</span>
+        <span class="ref-listen">search \u2197</span>
+      </span>`;
+    els.referenceList.appendChild(card);
+  });
+}
+
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 }
 
 function chip(html) {

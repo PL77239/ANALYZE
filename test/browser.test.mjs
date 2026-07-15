@@ -42,6 +42,10 @@ try {
     vocalState: document.getElementById("vocalState").textContent,
     radarPx: document.getElementById("radar").width,
     energyPx: document.getElementById("energyArc").width,
+    refCards: document.querySelectorAll("#referenceList .ref-card").length,
+    guidanceBlocks: document.querySelectorAll("#sections .sec-details").length,
+    guidanceActions: document.querySelectorAll("#sections .sec-actions li").length,
+    firstRefHref: document.querySelector("#referenceList .ref-card")?.getAttribute("href") || "",
   }));
 
   let fail = 0;
@@ -62,6 +66,10 @@ try {
   check("Meta shows BPM", /BPM/.test(data.bpmChip));
   check("Radar canvas sized", data.radarPx > 0);
   check("Energy canvas sized", data.energyPx > 0);
+  check("Three reference cards rendered", data.refCards === 3, `(got ${data.refCards})`);
+  check("Reference links valid", /^https:\/\//.test(data.firstRefHref), `(got ${data.firstRefHref})`);
+  check("Five section guidance blocks", data.guidanceBlocks === 5, `(got ${data.guidanceBlocks})`);
+  check("Section actions rendered", data.guidanceActions >= 5, `(got ${data.guidanceActions})`);
   check("No pageerror exceptions", pageErrors.length === 0, JSON.stringify(pageErrors));
   check("No console errors", consoleErrors.length === 0, JSON.stringify(consoleErrors));
 

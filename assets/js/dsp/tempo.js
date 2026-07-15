@@ -73,7 +73,10 @@ export function analyzeGroove(tempo, flux, envRate) {
   const env = tempo.env;
   const n = env.length;
   if (n < 16 || !tempo.bpm) {
-    return { score: 0, pulseClarity: 0, stability: 0, dynamics: 0, swing: 0, syncopation: 0 };
+    return {
+      raw: { pulseClarity: 0, stability: 0, dynamics: 0, swing: 0, syncopation: 0, onsetCount: 0 },
+      score: 0, pulseClarity: 0, stability: 0, dynamics: 0, swing: 0, syncopation: 0, onsetCount: 0,
+    };
   }
 
   // Peak-pick onsets: local maxima above an adaptive threshold.
@@ -99,18 +102,25 @@ export function analyzeGroove(tempo, flux, envRate) {
   const beatPeriod = (60 / tempo.bpm) * envRate;
   let stability = 0;
   let swing = 0;
+  // Allowed musical subdivisions (per beat). Includes triplet and swung feels
+  // so grooves that use swing/shuffle/off-beat placement are NOT treated as
+  // "unstable" — they are perfectly valid, human-feeling rhythms.
+  const SUBDIVS = [0.25, 1 / 3, 0.5, 2 / 3, 0.75, 1, 1.25, 1.5, 2, 3, 4];
   if (peaks.length > 4) {
     const iois = [];
     for (let i = 1; i < peaks.length; i++) iois.push(peaks[i] - peaks[i - 1]);
-    // How close IOIs are to integer multiples/divisions of the beat.
+    // Distance to the nearest allowed subdivision (straight OR swung/triplet).
     const errs = iois.map((ioi) => {
       const ratio = ioi / beatPeriod;
-      const nearest = Math.max(0.25, Math.round(ratio * 4) / 4);
-      return Math.abs(ratio - nearest);
+      let best = Infinity;
+      for (const s of SUBDIVS) best = Math.min(best, Math.abs(ratio - s));
+      best = Math.min(best, Math.abs(ratio - Math.round(ratio))); // whole beats too
+      return best;
     });
     stability = clamp(1 - mean(errs) * 3, 0, 1);
 
-    // Swing: alternating short/long eighth patterns.
+    // Swing: alternating short/long eighth patterns (the "lurch" that creates
+    // groove). Reported as a 0..1 amount (0 = straight, higher = more swung).
     const eighth = beatPeriod / 2;
     let swingSum = 0, swingCount = 0;
     for (let i = 1; i < iois.length; i++) {
@@ -138,17 +148,20 @@ export function analyzeGroove(tempo, flux, envRate) {
   }
   const syncopation = onGrid + offGrid > 0 ? clamp(offGrid / (onGrid + offGrid) * 1.6, 0, 1) : 0;
 
-  // Blend into a 0..10 groove score. A good groove is clear + stable + alive,
-  // with a touch of syncopation but not chaotic.
-  const syncBonus = 1 - Math.abs(syncopation - 0.35) * 1.2; // sweet spot ~0.35
-  const raw =
-    0.34 * pulseClarity +
-    0.28 * stability +
-    0.24 * dynamics +
-    0.14 * clamp(syncBonus, 0, 1);
-  const score = clamp(raw * 10, 0, 10);
+  const metrics = {
+    pulseClarity,
+    stability,
+    dynamics,
+    swing,
+    syncopation,
+    onsetCount: peaks.length,
+  };
+
+  // Default (genre-neutral) score; refined later once genre is known.
+  const score = grooveScore(metrics, null);
 
   return {
+    raw: metrics, // 0..1 values retained for genre-aware rescoring
     score,
     pulseClarity: +(pulseClarity * 10).toFixed(1),
     stability: +(stability * 10).toFixed(1),
@@ -157,4 +170,40 @@ export function analyzeGroove(tempo, flux, envRate) {
     syncopation: +syncopation.toFixed(2),
     onsetCount: peaks.length,
   };
+}
+
+// Genres whose groove genuinely thrives on swing / off-beat / syncopation.
+// For these we reward off-grid activity instead of treating it as a defect.
+const GROOVE_FORGIVING = new Set([
+  "House", "Techno", "Trance", "Dubstep", "Drum & Bass",
+  "Hip-Hop / Trap", "Lo-fi Hip-Hop", "Funk / Disco", "R&B / Soul",
+  "Reggaeton / Latin", "Jazz",
+]);
+
+// Compute the 0..10 groove score. When a genre is provided and it is a
+// groove-forgiving/dance genre, syncopation and swing are treated as positive
+// contributors (per production practice: off-beat hats and swing are what make
+// EDM/hip-hop grooves move) rather than penalised against a "straight" ideal.
+export function grooveScore(metrics, genreName) {
+  const { pulseClarity, stability, dynamics, syncopation, swing } = metrics;
+  const forgiving = genreName ? GROOVE_FORGIVING.has(genreName) : false;
+
+  let feel;
+  if (forgiving) {
+    // Reward off-beat life directly: more syncopation + swing = more groove,
+    // up to a healthy ceiling. Machine-straight dance beats are fine too, so
+    // there is a solid floor.
+    feel = clamp(0.45 + 0.75 * syncopation + 0.5 * swing, 0, 1);
+  } else {
+    // For non-dance material, extreme off-grid chaos can hurt cohesion, so keep
+    // a gentle sweet-spot around a moderate amount of syncopation.
+    feel = clamp(1 - Math.abs(syncopation - 0.4) * 1.0 + 0.3 * swing, 0, 1);
+  }
+
+  const raw =
+    0.32 * pulseClarity +
+    0.26 * stability +
+    0.24 * dynamics +
+    0.18 * feel;
+  return +clamp(raw * 10, 0, 10).toFixed(3);
 }

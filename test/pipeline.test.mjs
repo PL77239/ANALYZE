@@ -4,6 +4,7 @@
 
 import assert from "node:assert";
 import { analyze } from "../assets/js/dsp/analyzer.js";
+import { grooveScore } from "../assets/js/dsp/tempo.js";
 
 const SR = 44100;
 
@@ -120,6 +121,12 @@ function run() {
   check("Key is C-ish major", r1.sections.harmony.key.startsWith("C") || r1.sections.harmony.key.startsWith("F"), `(got ${r1.sections.harmony.key})`);
   check("Feedback produced", r1.feedback.strengths.length > 0 && r1.feedback.recommendations.length > 0);
   check("Radar has 5 axes", r1.viz.radar.length === 5);
+  check("Three reference tracks returned", r1.references.length === 3, `(got ${r1.references.length})`);
+  check("References have search links", r1.references.every((x) => x.search.startsWith("https://")));
+  console.log(`  refs: ${r1.references.map((x) => `${x.title} (${x.bpm}bpm/${x.key})`).join(" | ")}`);
+  check("Guidance for all 5 sections", Object.keys(r1.guidance).length === 5);
+  check("Groove guidance has actions", r1.guidance["Groove"].actions.length > 0);
+  check("Vocal guidance notes exclusion when instrumental", r1.guidance["Vocals & phrases"].actions.join(" ").includes("40"));
 
   console.log("\n=== Track with vocals (manual override present) ===");
   const withVoc = addVocal(buildInstrumental().channels);
@@ -134,6 +141,14 @@ function run() {
   const autoInst = analyze(buildInstrumental().channels, SR, {});
   console.log(`  vocal-track likelihood=${autoVoc.vocalDetection.likelihood} | instrumental likelihood=${autoInst.vocalDetection.likelihood}`);
   check("Vocal track scores higher likelihood than instrumental", autoVoc.vocalDetection.likelihood > autoInst.vocalDetection.likelihood, `(${autoVoc.vocalDetection.likelihood} vs ${autoInst.vocalDetection.likelihood})`);
+
+  console.log("\n=== Genre-aware groove (swing / off-beat) ===");
+  const swungMetrics = { pulseClarity: 0.7, stability: 0.7, dynamics: 0.7, syncopation: 0.65, swing: 0.4 };
+  const edmScore = grooveScore(swungMetrics, "Techno");
+  const orchScore = grooveScore(swungMetrics, "Classical / Orchestral");
+  console.log(`  same swung groove -> Techno=${edmScore} vs Classical=${orchScore}`);
+  check("Swing/off-beat rewarded for dance genres over non-dance", edmScore > orchScore, `(${edmScore} vs ${orchScore})`);
+  check("Straight groove not broken", grooveScore({ pulseClarity: 0.8, stability: 0.9, dynamics: 0.6, syncopation: 0.1, swing: 0 }, "House") > 6);
 
   console.log("\n=== Silence / edge case ===");
   const silence = makeStereo(SR * 5);

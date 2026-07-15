@@ -40,6 +40,29 @@ boundaries, a **chroma / frequency profile**, an estimated **key** and chord
 progression, and written **strengths / weaknesses / recommendations** generated
 from the measured metrics.
 
+### Per-section guidance
+
+Every section has an expandable **"What this measures & how to improve"** panel
+with a plain-English explanation plus **recommended actions tailored to the
+track's own metrics** (e.g. "true-peak limit to ~-1 dBTP" when clipping is
+detected, or swing/velocity advice when the groove is stiff).
+
+### Genre-aware groove (swing & off-beat)
+
+Groove isn't judged against a rigid straight grid. For dance/urban genres
+(House, Techno, DnB, Hip-Hop, Funk, …) **swing and off-beat activity are scored
+as groove, not error** — matching how these styles actually derive their feel —
+and the timing-stability metric accepts swung/triplet subdivisions. This follows
+common production guidance (house swing ~52–57%, hip-hop ~60–70%, off-beat hats
+that push the track forward).
+
+### Reference tracks
+
+Once BPM, genre and key are detected, the bottom of the report suggests **3
+well-known reference tracks** in a similar tempo / genre / key to A/B against.
+Matching tolerates half/double tempo and relative major↔minor keys (both the
+detector and the catalogue values are approximate). Each card links to a search.
+
 ## How it works (methodology)
 
 There is no ML server. The analysis is honest, transparent DSP:
@@ -66,7 +89,7 @@ assets/js/analyzer.worker.js# module worker running the pipeline
 assets/js/dsp/              # the DSP engine
   fft.js window.js resample.js spectral.js
   tempo.js vocals.js mix.js structure.js harmony.js
-  genre.js scoring.js feedback.js analyzer.js
+  genre.js scoring.js feedback.js guidance.js references.js analyzer.js
 test/                       # Node + headless-browser tests
 ```
 

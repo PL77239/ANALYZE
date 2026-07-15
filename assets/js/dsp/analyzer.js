@@ -4,7 +4,7 @@
 
 import { resampleLinear, downmix } from "./resample.js";
 import { computeSTFT } from "./spectral.js";
-import { estimateTempo, analyzeGroove } from "./tempo.js";
+import { estimateTempo, analyzeGroove, grooveScore } from "./tempo.js";
 import { analyzeVocals, scoreVocals } from "./vocals.js";
 import { analyzeMix } from "./mix.js";
 import { analyzeStructure } from "./structure.js";
@@ -12,6 +12,8 @@ import { analyzeHarmony } from "./harmony.js";
 import { classifyGenre, buildDescriptor } from "./genre.js";
 import { computeScores } from "./scoring.js";
 import { buildFeedback } from "./feedback.js";
+import { buildGuidance } from "./guidance.js";
+import { findReferences } from "./references.js";
 
 const ANALYSIS_SR = 22050; // downsample target for feature extraction
 
@@ -70,6 +72,10 @@ export function analyze(channels, sampleRate, options = {}, progress = () => {})
   const descriptor = buildDescriptor({ bpm: tempo.bpm, groove, vocals, mix, harmony, spectral });
   const genre = classifyGenre(descriptor);
 
+  // Genre-aware groove rescore: dance/urban grooves earn credit for swing and
+  // off-beat activity rather than being penalised against a straight grid.
+  groove.score = grooveScore(groove.raw, genre.primary.name);
+
   const scores = computeScores({
     groove,
     mix,
@@ -83,9 +89,10 @@ export function analyze(channels, sampleRate, options = {}, progress = () => {})
     groove, mix, vocals: vocalScore, structure, harmony, tempo, genre, vocalsPresent,
   });
 
-  progress({ stage: "Done", percent: 100 });
+  const bpm = +tempo.bpm.toFixed(1);
+  const references = findReferences(genre.primary.name, bpm, harmony.key, 3);
 
-  return {
+  const result = {
     meta: {
       duration: +duration.toFixed(1),
       originalDuration: +originalDuration.toFixed(1),
@@ -93,8 +100,9 @@ export function analyze(channels, sampleRate, options = {}, progress = () => {})
       channels: channels.length,
       analysisMs: Math.round(performance.now() - t0),
     },
-    tempo: { bpm: +tempo.bpm.toFixed(1), confidence: +tempo.confidence.toFixed(2) },
+    tempo: { bpm, confidence: +tempo.confidence.toFixed(2) },
     genre,
+    references,
     vocalsPresent,
     scores,
     feedback,
@@ -120,4 +128,11 @@ export function analyze(channels, sampleRate, options = {}, progress = () => {})
       radar: scores.sections.map((s) => ({ label: s.label, value: s.score })),
     },
   };
+
+  // Per-section explanations + tailored recommended actions (needs the full
+  // result to reason over metrics, genre and vocal presence).
+  result.guidance = buildGuidance(result);
+
+  progress({ stage: "Done", percent: 100 });
+  return result;
 }

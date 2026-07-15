@@ -1,0 +1,16 @@
+{
+  "name": "analyze-audio",
+  "version": "1.0.0",
+  "description": "Client-side AI-style audio track analyzer (BPM, genre, 50-point evaluation) that runs entirely in the browser.",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "test": "node test/pipeline.test.mjs",
+    "test:browser": "node test/browser.test.mjs",
+    "serve": "python3 -m http.server 8080"
+  },
+  "license": "MIT",
+  "devDependencies": {
+    "puppeteer-core": "^25.3.0"
+  }
+}

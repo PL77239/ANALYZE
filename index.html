@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ANALYZE — AI Audio Track Analyzer</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%2322d3ee'/%3E%3Cstop offset='.55' stop-color='%237c5cff'/%3E%3Cstop offset='1' stop-color='%23f472b6'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='32' height='32' rx='8' fill='url(%23g)'/%3E%3Cg fill='%23fff'%3E%3Crect x='8' y='14' width='2.4' height='4' rx='1.2'/%3E%3Crect x='12' y='10' width='2.4' height='12' rx='1.2'/%3E%3Crect x='16' y='6' width='2.4' height='20' rx='1.2'/%3E%3Crect x='20' y='11' width='2.4' height='10' rx='1.2'/%3E%3C/g%3E%3C/svg%3E" />
+  <meta name="description" content="Client-side AI-style audio analyzer. Drop an MP3 or WAV to get BPM, genre, and a 50-point evaluation across groove, mix, vocals, structure and harmony — all in your browser." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="assets/css/styles.css" />
+</head>
+<body>
+  <div class="bg-grid" aria-hidden="true"></div>
+  <div class="bg-glow" aria-hidden="true"></div>
+
+  <header class="site-header">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true"></span>
+      <span class="brand-name">ANALYZE</span>
+      <span class="brand-tag">audio intelligence</span>
+    </div>
+    <nav class="header-meta">
+      <span class="pill">100% in-browser</span>
+      <a class="pill ghost" href="https://github.com" data-repo-link target="_blank" rel="noopener">source</a>
+    </nav>
+  </header>
+
+  <main class="wrap">
+    <!-- HERO / UPLOAD -->
+    <section id="intro" class="hero">
+      <h1 class="headline">
+        Drop a track.<br />
+        <span class="grad">Get an honest read.</span>
+      </h1>
+      <p class="sub">
+        A cutting-edge, fully client-side analyzer. It detects tempo, groove and vocals,
+        infers genre, and returns a <strong>50-point evaluation</strong> across five sections —
+        no uploads, nothing leaves your device.
+      </p>
+
+      <div id="dropzone" class="dropzone" tabindex="0" role="button" aria-label="Upload an audio file">
+        <input id="fileInput" type="file" accept=".mp3,.wav,audio/mpeg,audio/wav,audio/x-wav" hidden />
+        <div class="dz-inner">
+          <div class="dz-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 16V4" /><path d="m6 10 6-6 6 6" /><path d="M4 20h16" />
+            </svg>
+          </div>
+          <p class="dz-title">Drop <b>.mp3</b> or <b>.wav</b> here</p>
+          <p class="dz-hint">or click to browse · analysis runs locally</p>
+        </div>
+      </div>
+
+      <ul class="feature-row">
+        <li><span>BPM + Groove</span></li>
+        <li><span>Vocal detection</span></li>
+        <li><span>Genre inference</span></li>
+        <li><span>Mix · Structure · Harmony</span></li>
+      </ul>
+    </section>
+
+    <!-- PROGRESS -->
+    <section id="progress" class="panel progress-panel hidden" aria-live="polite">
+      <div class="progress-head">
+        <span id="progressStage" class="mono">Warming up…</span>
+        <span id="progressPct" class="mono">0%</span>
+      </div>
+      <div class="progress-track"><div id="progressBar" class="progress-bar"></div></div>
+      <div class="progress-file mono" id="progressFile"></div>
+    </section>
+
+    <!-- ERROR -->
+    <section id="errorBox" class="panel error-panel hidden">
+      <p class="mono" id="errorMsg"></p>
+      <button class="btn" data-reset>Try another file</button>
+    </section>
+
+    <!-- RESULTS -->
+    <section id="results" class="results hidden">
+      <!-- Overview -->
+      <div class="panel overview">
+        <div class="overview-score">
+          <svg class="score-ring" viewBox="0 0 120 120" aria-hidden="true">
+            <defs>
+              <linearGradient id="ringGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#22d3ee" />
+                <stop offset="55%" stop-color="#7c5cff" />
+                <stop offset="100%" stop-color="#f472b6" />
+              </linearGradient>
+            </defs>
+            <circle class="ring-bg" cx="60" cy="60" r="52" />
+            <circle id="ringFg" class="ring-fg" cx="60" cy="60" r="52" />
+          </svg>
+          <div class="score-center">
+            <div class="score-total"><span id="scoreTotal">0</span><span class="score-max" id="scoreMax">/50</span></div>
+            <div class="score-grade" id="scoreGrade">—</div>
+          </div>
+        </div>
+
+        <div class="overview-info">
+          <div class="track-title" id="trackName">track</div>
+          <div class="verdict" id="verdict">—</div>
+          <div class="chips" id="metaChips"></div>
+          <audio id="player" class="player" controls preload="metadata"></audio>
+        </div>
+
+        <div class="overview-radar">
+          <canvas id="radar" width="320" height="320"></canvas>
+        </div>
+      </div>
+
+      <!-- Genre + vocal detection -->
+      <div class="grid-2">
+        <div class="panel">
+          <h3 class="panel-title">Genre inference</h3>
+          <div class="genre-primary" id="genrePrimary">—</div>
+          <div class="genre-list" id="genreList"></div>
+          <p class="note">Rule-based from BPM, groove, vocal presence, brightness &amp; bass.</p>
+        </div>
+
+        <div class="panel">
+          <h3 class="panel-title">Vocal detection</h3>
+          <div class="vocal-state" id="vocalState">—</div>
+          <div class="vocal-cues" id="vocalCues"></div>
+          <div class="vocal-override">
+            <span class="mono small">Override:</span>
+            <div class="seg" role="group" aria-label="Vocal override">
+              <button class="seg-btn" data-vocal="auto">Auto</button>
+              <button class="seg-btn" data-vocal="present">Has vocals</button>
+              <button class="seg-btn" data-vocal="absent">Instrumental</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Section breakdown -->
+      <div class="panel">
+        <h3 class="panel-title">Evaluation breakdown</h3>
+        <div class="sections" id="sections"></div>
+      </div>
+
+      <!-- Visualizations -->
+      <div class="grid-2">
+        <div class="panel">
+          <h3 class="panel-title">Energy arc</h3>
+          <canvas id="energyArc" class="viz-canvas" width="640" height="180"></canvas>
+          <p class="note">Loudness contour over time · dashed lines mark section boundaries.</p>
+        </div>
+        <div class="panel">
+          <h3 class="panel-title">Tonal &amp; frequency profile</h3>
+          <canvas id="chroma" class="viz-canvas" width="640" height="180"></canvas>
+          <p class="note" id="keyNote">—</p>
+        </div>
+      </div>
+
+      <!-- Written feedback -->
+      <div class="panel">
+        <h3 class="panel-title">The read</h3>
+        <p class="summary" id="feedbackSummary">—</p>
+        <div class="feedback-grid">
+          <div class="fb-col">
+            <h4 class="fb-h fb-good">Strengths</h4>
+            <ul id="fbStrengths" class="fb-list"></ul>
+          </div>
+          <div class="fb-col">
+            <h4 class="fb-h fb-bad">Weaknesses</h4>
+            <ul id="fbWeaknesses" class="fb-list"></ul>
+          </div>
+          <div class="fb-col">
+            <h4 class="fb-h fb-tip">Recommendations</h4>
+            <ul id="fbRecs" class="fb-list"></ul>
+          </div>
+        </div>
+      </div>
+
+      <!-- Reference tracks -->
+      <div class="panel">
+        <h3 class="panel-title">Reference tracks — similar tempo · genre · key</h3>
+        <p class="note" id="refIntro" style="margin-top:0;margin-bottom:16px;">—</p>
+        <div class="ref-grid" id="referenceList"></div>
+        <p class="note">Tempo &amp; key are approximate (from public BPM/key databases) — use these as production benchmarks to A/B against. Links open a search.</p>
+      </div>
+
+      <div class="results-actions">
+        <button class="btn primary" data-reset>Analyze another track</button>
+        <span class="mono small" id="analysisTime"></span>
+      </div>
+    </section>
+
+    <footer class="site-footer">
+      <p class="mono small">
+        Heuristic DSP analysis · no ML server · runs on the Web Audio API + a custom FFT.
+        Scores are directional guidance, not gospel.
+      </p>
+    </footer>
+  </main>
+
+  <script type="module" src="assets/js/main.js"></script>
+</body>
+</html>
